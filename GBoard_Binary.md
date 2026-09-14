@@ -45,14 +45,24 @@ dotnet src/ImeWlConverterCmd/bin/Debug/net10.0/ImeWlConverterCmd.dll --list-form
 ### 关于注音
 
 绝大多数输入格式都带注音（搜狗拼音、QQ 拼音、百度拼音、微软拼音、Rime、谷歌拼音等）。
-**源词库的注音会被保留为词条的主读音**，多音字则额外生成其它读音的条目：
+**源词库给出的注音会被直接采用**，不再额外派生其它读音 —— 与其他导出器一致，
+每个词只生成一个拼音路径。
 
 ```
-源注音 zeng xiang ming  →  KEY: zengxiangming  +  cengxiangming
-源注音 yin xing         →  KEY: yinxing         +  yinhang, yinheng
+源注音 yin xing   →  yinxing
+源注音 fang pian  →  fangpian
 ```
 
-纯词表（无注音）输入时，按项目字表 `ChineseCode.txt` 的读音生成。
+纯词表（无注音）输入时，沿用上游的编码生成结果：优先查项目 `WordPinyin.txt`
+的词组注音，否则取 `ChineseCode.txt` 中该字的默认读音。
+
+```
+银行 → yinhang    方便 → fangbian    曾经 → cengjing
+```
+
+> 多音字（如 行 xing/hang、便 bian/pian、曾 ceng/zeng）的实际读音
+> 完全由输入词库决定。带注音的词库能给出准确读音；纯词表只能取默认读音。
+> 如需指定读音，请使用带注音的输入格式。
 
 ---
 
@@ -113,23 +123,19 @@ T恤         →  t   + 恤
 
 ### 多音字
 
-一个词可有**多个 KEY 条目**（指向同一个 VAL 条目）。例如：
+多音字的读音由**输入词库的注音**决定，导出时不再额外派生其它读音：
 
 ```
-了   →  le     + liao
-长   →  chang  + zhang
-行   →  xing   + hang
+输入 ggpy：银行  →  yin xing    →  KEY: yinxing
+输入 word：银行  →  (无注音)     →  KEY: yinhang   (字表默认读音)
 ```
 
-输入侧 `WordCode.Segments[i]` 给出多个候选即可，导出器会为每个候选生成一个 KEY。
+这与项目其他导出器的行为一致 —— 都使用 `entry.Code` 的主编码，
+每个词对应一个拼音路径。
 
-生成策略（避免组合爆炸）：
-
-```
-主 KEY   = 每个字取候选 [0]
-额外 KEY = 单点替换：按位置从左到右，每次只替换一个字的读音
-上限     = 整词 4 个额外 KEY，单字 4 个候选读音
-```
+> 格式本身**支持**一个词带多个 KEY 条目（指向同一个 VAL），官方词典中就有
+> 这样的词（如 `了` = le/liao）。导入时若遇到这种词典，会正常解析；
+> 导出时每个词仍只写一个 KEY。
 
 ### Emoji
 
@@ -263,7 +269,7 @@ adb shell "su -c '
 | 2 字词 | 你好 |
 | 3 字以上 | 图书馆 |
 | 同音组（多词共享 KEY 路径） | 期中 期终 |
-| 多音字（一词多 KEY） | 银行 方便 曾经 音乐 |
+| 多音字（读音随词库） | 银行 方便 曾经 音乐 |
 | 混合字长 | 银行 方便 天气预报 |
 | 含 ASCII | A股 T恤 |
 | 无变体词 | 晚安 |
