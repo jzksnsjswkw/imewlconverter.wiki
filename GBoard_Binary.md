@@ -1,155 +1,49 @@
-# Gboard 二进制词典（gboardbin）
+介绍
 
-`gboardbin` 是深蓝词库转换新增的格式，用于生成 **Gboard 的二进制用户词典
-`user_dict_3_3`**（Android / iOS 通用格式）。
+Gboard 是 Google 推出的手机输入法，除了设置里的「个人字典」导入导出功能外，它还把用户词典以二进制文件 `user_dict_3_3` 保存在设备中。深蓝词库转换新增的「Gboard 二进制词典」格式可以直接生成这个文件，用它替换设备上的用户词典，即可把电脑上的词库搬进 Gboard。
 
-与项目已有的 `gboard`（制表符文本格式）不同：
+与「Gboard」格式的区别：
 
-| 格式代码 | 说明 | 用途 |
-|---|---|---|
-| `gboard` | 制表符文本 | Gboard 设置里「个人字典」的文本导入 |
-| **`gboardbin`** | **二进制 `user_dict_3_3`** | **直接替换 Gboard 的用户词典文件** |
+- **Gboard**：制表符文本，配合 Gboard 设置里的「字典 → 个人字典 → 导入」使用
+- **Gboard 二进制词典**：二进制的 `user_dict_3_3`，直接替换设备上的用户词典文件
 
-支持**导入**与**导出**双向转换。
+两种方式都能用。二进制方式不受 Gboard 设置界面导入速度的限制，词库可以更大。
 
----
+电脑至手机
 
-## 一、使用方法
+1. 在深蓝词库转换中，选择要转换的词库作为输入，输出格式选择「Gboard 二进制词典」，点击转换，得到一个 `.dict` 文件。
 
-### 命令行
+2. 把生成的 `.dict` 文件传到手机上。
 
-```bash
-# 构建
-dotnet build src/ImeWlConverterCmd
+3. 用文件管理器或 root 权限工具，把它替换掉 Gboard 的用户词典文件，并改名为 `user_dict_3_3`：
 
-# 无拼音的纯汉字词表 → Gboard 二进制词典
-dotnet src/ImeWlConverterCmd/bin/Debug/net10.0/ImeWlConverterCmd.dll \
-  -i word -o gboardbin -O out.dict 词表.txt
+   - Android：`/data/data/com.google.android.inputmethod.latin/files/user_dict_3_3`
+   - iOS（越狱）：`/var/mobile/Containers/Shared/AppGroup/<AppGroup ID>/UserDict/user_dict_3_3`
 
-# 带拼音的词表（ggpy / rime / 搜狗拼音等）
-dotnet src/ImeWlConverterCmd/bin/Debug/net10.0/ImeWlConverterCmd.dll \
-  -i ggpy -o gboardbin -O out.dict 词表.ggpy
+4. **替换前先彻底关闭 Gboard 进程**，否则键盘还在运行时会用内存里的旧词库覆盖你放进去的文件。
 
-# 反向：读 Gboard 词典
-dotnet src/ImeWlConverterCmd/bin/Debug/net10.0/ImeWlConverterCmd.dll \
-  -i gboardbin -o sgpy -O out.txt user_dict_3_3
+5. 打开键盘，稍等几秒，转换过来的词就可以打出来了。
 
-# 查看格式列表
-dotnet src/ImeWlConverterCmd/bin/Debug/net10.0/ImeWlConverterCmd.dll --list-formats
-```
+手机至电脑
 
-### 图形界面
+1. 从手机上取出 Gboard 的用户词典文件 `user_dict_3_3`（路径见上）。
 
-在输出格式中选择 **「Gboard 二进制词典」**（不是「Gboard」）。
+2. 在深蓝词库转换中，输入格式选择「Gboard 二进制词典」，输出选择你需要的格式，点击转换即可。
 
-### 关于注音
+注意事项
 
-绝大多数输入格式都带注音（搜狗拼音、QQ 拼音、百度拼音、微软拼音、Rime、谷歌拼音等）。
-**源词库给出的注音会被直接采用**，不再额外派生其它读音 —— 与其他导出器一致，
-每个词只生成一个拼音路径。
-
-```
-源注音 yin xing   →  yinxing
-源注音 fang pian  →  fangpian
-```
-
-纯词表（无注音）输入时，沿用上游的编码生成结果：优先查项目 `WordPinyin.txt`
-的词组注音，否则取 `ChineseCode.txt` 中该字的默认读音。
-
-```
-银行 → yinhang    方便 → fangbian    曾经 → cengjing
-```
-
-> 多音字（如 行 xing/hang、便 bian/pian、曾 ceng/zeng）的实际读音
-> 完全由输入词库决定。带注音的词库能给出准确读音；纯词表只能取默认读音。
-> 如需指定读音，请使用带注音的输入格式。
+- **建议使用带注音的词库**（例如搜狗拼音的文本词库、谷歌拼音词库等）。工具会直接采用词库给出的读音，多音字才能读对。如果输入的是没有注音的纯词表，就只能按字表的默认读音处理。
+- 工具会按 Gboard 自己的格式生成文件，不需要手动设置任何参数。
+- 词库越大转换越慢一些，一万四千词的词库大约需要一秒钟。
+- 替换词典文件后，Gboard 之前记住的词会丢失，建议先备份原来的 `user_dict_3_3`。
 
 ---
 
-## 二、编码规则
+额外说明（技术细节）
 
-### PUA 拼音码
+以下内容仅供想了解实现细节或需要自行处理该格式的人参考，普通使用不必阅读。
 
-Gboard 用私用区（PUA）字节序列表示拼音：
-
-```
-c0 码 = { 0xEE, 声母索引, 0x80 }          缩写（只标声母）
-c1 码 = { 0xEE, 声母索引, 韵母索引 }       完整
-```
-
-声调**完全忽略**（妈/麻/马/骂 同码）。
-
-**声母 24 个**
-
-| 索引 | 声母 | 索引 | 声母 | 索引 | 声母 | 索引 | 声母 |
-|---|---|---|---|---|---|---|---|
-| `0x81` | 零声母 | `0x87` | g | `0x8d` | n | `0x93` | t |
-| `0x82` | b | `0x88` | h | `0x8e` | p | `0x94` | w |
-| `0x83` | c | `0x89` | j | `0x8f` | q | `0x95` | x |
-| `0x84` | ch | `0x8a` | k | `0x90` | r | `0x96` | y |
-| `0x85` | d | `0x8b` | l | `0x91` | s | `0x97` | z |
-| `0x86` | f | `0x8c` | m | `0x92` | sh | `0x98` | zh |
-
-**韵母 33 个**
-
-| 索引 | 韵母 | 索引 | 韵母 | 索引 | 韵母 | 索引 | 韵母 |
-|---|---|---|---|---|---|---|---|
-| `0x82` | ang | `0x8b` | uai | `0x93` | iao | `0x9d` | i |
-| `0x83` | ei | `0x8c` | en | `0x94` | ian | `0x9e` | o |
-| `0x85` | ai | `0x8d` | iong | `0x96` | eng | `0x9f` | uo |
-| `0x86` | in | `0x8e` | uan | `0x97` | iang | `0xa0` | un |
-| `0x87` | iu | `0x8f` | ia | `0x98` | ui | `0xa1` | u |
-| `0x88` | ong | `0x90` | ing | `0x9a` | uang | `0xa2` | v(ü) |
-| `0x89` | ao | `0x91` | ie | `0x9b` | a | `0xa3` | ve |
-| `0x8a` | an | `0x92` | er | `0x9c` | e | `0xa4` | ou |
-| | | | | | | `0xa5` | ua |
-
-> 注意：`ue` 要归一化为 `ve` —— 项目 `ChineseCode.txt` 用 `jue/que/xue/yue/lue/nue`，
-> Gboard 用 `jve/qve/xve/yve/lve/nve`，不转换会导致含这些字的词条整条无法导出。
-
-### 路径构造
-
-| 字符 | 编码 |
-|---|---|
-| 汉字 | 3 字节 PUA |
-| ASCII **字母/数字** | 1 字节**小写** ASCII |
-| ASCII 其它（空格 / 撇号 / 标点） | **剥离** |
-
-```
-m A上平安   →  ma  + 上平安
-you'd就     →  youd + 就
-T恤         →  t   + 恤
-```
-
-### 多音字
-
-多音字的读音由**输入词库的注音**决定，导出时不再额外派生其它读音：
-
-```
-输入 ggpy：银行  →  yin xing    →  KEY: yinxing
-输入 word：银行  →  (无注音)     →  KEY: yinhang   (字表默认读音)
-```
-
-这与项目其他导出器的行为一致 —— 都使用 `entry.Code` 的主编码，
-每个词对应一个拼音路径。
-
-> 格式本身**支持**一个词带多个 KEY 条目（指向同一个 VAL），官方词典中就有
-> 这样的词（如 `了` = le/liao）。导入时若遇到这种词典，会正常解析；
-> 导出时每个词仍只写一个 KEY。
-
-### Emoji
-
-按**中文名**编码，音节数可能多于码点数：
-
-```
-🐊   = 鳄鱼  →  ee819c ee96a1      （2 音节 / 1 码点）
-🐴   = 马    →  ee8c9b             （1 音节 / 1 码点）
-🐱哥        →  ee8c89 ee879c       （2 音节 / 2 码点）
-```
-
----
-
-## 三、文件结构
+文件结构
 
 ```
 [16B 头]   magic 96 A4 CB A7 | 0 | version=3 | 1
@@ -163,157 +57,77 @@ P-TABLE（4 字节/槽）
 FPT2（14 字节/条）
 ```
 
-### 查找链
+查找链：拼音路径 → DA-trie 终端节点 → 该节点 `base ÷ 6` 得到 F1 行号 → F1 行给出 P-TABLE 槽号 → 槽里存放 FPT2 字节偏移 → 读出词条。
+
+拼音的编码
+
+Gboard 用私用区（PUA）字节表示拼音，声调完全忽略（妈/麻/马/骂 同码）：
 
 ```
-拼音路径 → DA-trie 走到终端节点
-        → 终端节点 base ÷ 6 = F1 行号
-        → F1 行 → P-TABLE 槽
-        → P-TABLE 槽 → FPT2 字节偏移
-        → FPT2 条目 → 键/值
+c0 码 = { 0xEE, 声母索引, 0x80 }          缩写（只标声母）
+c1 码 = { 0xEE, 声母索引, 韵母索引 }       完整
 ```
 
-### 关键不变式
+声母 24 个：`0x81` 零声母、`0x82` b、`0x83` c、`0x84` ch、`0x85` d、`0x86` f、`0x87` g、`0x88` h、`0x89` j、`0x8a` k、`0x8b` l、`0x8c` m、`0x8d` n、`0x8e` p、`0x8f` q、`0x90` r、`0x91` s、`0x92` sh、`0x93` t、`0x94` w、`0x95` x、`0x96` y、`0x97` z、`0x98` zh
 
-1. **P-TABLE 双索引** —— 每个 FPT2 条目同时出现在 `key_node` 的链和 `val_node` 的块中，
-   因此 `F1.kind` = 引用该节点的条目总数
-2. **F1 行 6 字节** = `[kind:u8][val:u16][slot_hi:u8][hash:u16]`，
-   槽号 `slot = (val >> 1) | (slot_hi << 15)`（23 位）
-3. **DA-trie 终端节点 `base` = 6 × F1 行号**
-4. **词表按 KEY 路径字节序排序**
-5. **KEY 的 F1 值全局唯一** —— 同音组平局会导致点选候选时死循环
+韵母 33 个：`0x82` ang、`0x83` ei、`0x85` ai、`0x86` in、`0x87` iu、`0x88` ong、`0x89` ao、`0x8a` an、`0x8b` uai、`0x8c` en、`0x8d` iong、`0x8e` uan、`0x8f` ia、`0x90` ing、`0x91` ie、`0x92` er、`0x93` iao、`0x94` ian、`0x96` eng、`0x97` iang、`0x98` ui、`0x9a` uang、`0x9b` a、`0x9c` e、`0x9d` i、`0x9e` o、`0x9f` uo、`0xa0` un、`0xa1` u、`0xa2` v(ü)、`0xa3` ve、`0xa4` ou、`0xa5` ua
 
----
+其余字符的处理：
 
-## 四、三个必须满足的硬约束
+- 汉字：3 字节 PUA 码
+- ASCII 字母/数字：1 字节小写 ASCII
+- ASCII 其它（空格、撇号、标点）：直接丢弃
+
+于是 `m A上平安` 变成 `ma` + 上平安，`you'd就` 变成 `youd` + 就，`T恤` 变成 `t` + 恤。
+
+Emoji 按其中文名编码，音节数可能多于字符数，例如 `🐊` 是「鳄鱼」，`🐱哥` 是「猫哥」。
+
+注音的处理
+
+导出时直接采用 `entry.Code` 的主编码，每个词对应一个拼音路径，与项目其他导出器保持一致。
+
+- 带注音的输入（搜狗拼音、QQ 拼音、百度拼音、微软拼音、Rime、谷歌拼音等）：使用词库给出的读音
+- 纯词表输入：优先查项目 `WordPinyin.txt` 的词组注音，否则取 `ChineseCode.txt` 中该字的默认读音
+
+格式本身支持一个词对应多个拼音路径（官方词典里有这样的词，如「了」可以读 le 或 liao），导入时能正常解析；导出时每个词只写一个。
+
+关键约束
 
 | 约束 | 违反后果 |
 |---|---|
-| 文件总长度 **8 字节对齐**（末尾补 `0x00`） | Gboard 拒绝并**清空**词典 |
-| **CRC64 初值 = 多项式**（`0xAB0547580DAAC74E`，不是 0） | 校验和不匹配 → 同样被拒绝 |
-| 魔数写成**字节序列** `96 A4 CB A7` | 按 u32 小端写会变成 `A7 CB A4 96` → 拒绝 |
+| 文件总长度按 8 字节对齐（末尾补 `0x00`） | Gboard 拒绝并清空词典 |
+| CRC64 初值为多项式 `0xAB0547580DAAC74E`（不是 0） | 校验和不匹配，同样被拒绝 |
+| 魔数写成字节序列 `96 A4 CB A7` | 按 u32 小端写会变成 `A7 CB A4 96`，被拒绝 |
 
-这三条的共同症状都是：**词打不出来**，且设备上的词典被 Gboard 重置成空词典。
+这三条的症状相同：词打不出来，且设备上的词典被 Gboard 重置成空文件。它们都不影响结构校验，只能靠逐字节比对已知可用的文件来排查。
 
-> ⚠️ 它们**不影响任何结构校验** —— 魔数、CRC、双索引、空闲链表全对，
-> 只有 2~6 个字节或一个初值不对。排查时需要逐字节比对已知可用的文件。
-
----
-
-## 五、规模上限
+规模上限
 
 | 字段 | 上限 |
 |---|---|
-| P-TABLE 槽号（23 位） | **8,388,607** ← 实际瓶颈 |
+| P-TABLE 槽号（23 位） | 8,388,607 ← 实际瓶颈 |
 | F1 行数 / FPT2 条目（`u32`） | 42.9 亿 |
 | DA-trie 节点（`i32`） | 21.4 亿 |
 | 单条 `F1.kind`（`u8`） | 255 |
 
-每词约 11 个槽 → **约 76 万词 / 约 250 MB**。
+每词约 11 个槽，因此约 76 万词、250 MB 左右。
 
-实测：13,955 词 → 3.89 MB，构建约 1.1 秒。
+其他不变式
 
----
+1. P-TABLE 双索引：每个 FPT2 条目同时出现在 `key_node` 的链和 `val_node` 的块中，所以 `F1.kind` 等于引用该节点的条目总数
+2. F1 行 6 字节：`[kind:u8][val:u16][slot_hi:u8][hash:u16]`，槽号 `slot = (val >> 1) | (slot_hi << 15)`
+3. DA-trie 终端节点的 `base` 等于 6 乘 F1 行号
+4. 词表按 KEY 路径的字节序排序
+5. KEY 的 F1 值全局唯一，同音组出现平局会导致点选候选时死循环
 
-## 六、部署到设备
-
-### iOS
-
-```bash
-UD=/var/mobile/Containers/Shared/AppGroup/<UUID>/UserDict
-
-scp out.dict root@<设备IP>:/tmp/new.dict
-ssh root@<设备IP> "
-  killall -9 Gboard; killall -9 GboardKeyboard; sleep 2
-  cp /tmp/new.dict $UD/user_dict_3_3
-  chown mobile:mobile $UD/user_dict_3_3
-  chmod 644 $UD/user_dict_3_3
-  rm -f $UD/user_dict_3_3.tmp
-  killall -9 Gboard 2>/dev/null; killall -9 GboardKeyboard 2>/dev/null
-"
-```
-
-> **顺序很重要**：杀进程 → 放文件 → 再杀一次。
-> 否则残留的键盘扩展进程会用内存里的旧副本覆盖文件。
-
-### Android
-
-```bash
-adb push out.dict /data/local/tmp/new.dict
-adb shell "su -c '
-  UD=/data/data/com.google.android.inputmethod.latin/files
-  killall -9 com.google.android.inputmethod.latin; sleep 2
-  cp /data/local/tmp/new.dict \$UD/user_dict_3_3
-  chown 10174:10174 \$UD/user_dict_3_3
-  chmod 600 \$UD/user_dict_3_3
-  rm -f \$UD/user_dict_3_3.tmp
-'"
-```
-
-### 验证要点
-
-1. 打开键盘输入拼音 → 部署的词应出现在候选里
-2. **逐个点选同音候选** → 确认不卡死
-3. 输入一个新词并记住 → 确认增量学习正常
-4. 拉回文件解析 → 部署的词应 100% 存在
-
----
-
-## 七、验证方法
-
-建议自测覆盖以下场景：
-
-| 场景 | 示例词 |
-|---|---|
-| 单字 | 我 |
-| 2 字词 | 你好 |
-| 3 字以上 | 图书馆 |
-| 同音组（多词共享 KEY 路径） | 期中 期终 |
-| 多音字（读音随词库） | 银行 方便 曾经 音乐 |
-| 混合字长 | 银行 方便 天气预报 |
-| 含 ASCII | A股 T恤 |
-| 无变体词 | 晚安 |
-
-**结构等价性验证（推荐）** —— 走一遍查找链
-`key → DA-trie → F1 行 → P-TABLE 槽 → FPT2 条目`，
-确认每个词的 KEY/VAL 路径都能命中正确的条目。
-这只要求文件能被 Gboard 正确读取。
-
-**字节一致性验证** —— 与已知输出逐字节比对。这要求完全相同的布局选择
-（槽位分配顺序、行号分配），一般不需要。
-
----
-
-## 八、实现注意事项
-
-以下问题在实现过程中实际遇到过，记录供参考：
+实现时遇到的问题
 
 | 问题 | 现象 | 原因 |
 |---|---|---|
-| 文件长度未对齐 | 词典被清空 | 末尾缺少 `0x00` 填充 |
+| 文件长度未对齐 | 词典被清空 | 末尾缺少填充 |
 | CRC64 初值为 0 | 词典被清空 | 初值必须是多项式本身 |
-| 魔数按 u32 写 | 词打不出但能学习 | 小端序把字节倒过来 |
-| `ue` 未归一化 | 含 `jue/que/xue/yue` 的词整条丢失 | 与 Gboard 的 `ve` 写法不一致 |
-| `F1.kind` 溢出处 | 超长同音链查找失败 | `kind` 是 `u8`，单链上限 255 |
-| 数组引用被提前捕获 | trie 无限增长直至内存耗尽 | `Array.Resize` 后向旧数组赋值（见下） |
-| 边插入边记录终端节点 | 查找全部错位 | `relocate` 会搬移节点 |
-
-### 数组别名陷阱
-
-```csharp
-// ❌ Base 的数组引用在求值右侧之前就被捕获；
-//    FindBase 内部触发 Array.Resize 换掉数组对象后，赋值写进了旧数组 → 丢失
-Base[(int)v10] = (uint)U(FindBase(...));
-```
-
-修法是把 `base`/`check` 包成带索引器的容器，赋值变成方法调用，内部数组可安全替换。
-
-### 插入与解析要分两步
-
-```csharp
-foreach (var t in insertOrder)
-    if (trie.Lookup(t.Path) is null) trie.Insert(t.Path, 0);   // ① 全部插入
-
-foreach (var t in insertOrder)                                  // ② 再统一解析
-    term[(t.Item, t.Name)] = trie.Lookup(t.Path)!;
-```
+| 魔数按 u32 写 | 词打不出但能学习 | 小端序把字节顺序倒过来 |
+| `ue` 未归一化 | 含 `jue/que/xue/yue` 的词整条丢失 | 项目字表写 `jue`，Gboard 写 `jve` |
+| `F1.kind` 溢出 | 超长同音链查找失败 | `kind` 是 `u8`，单链上限 255 |
+| 数组引用被提前捕获 | trie 无限增长直至内存耗尽 | `Array.Resize` 之后向旧数组赋值 |
+| 边插入边记录终端节点 | 查找全部错位 | 节点重定位会搬移已有节点 |
