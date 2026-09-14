@@ -1,42 +1,44 @@
 ## 介绍
 
-Gboard 是 Google 推出的手机输入法，除了设置里的「个人字典」导入导出功能外，它还把用户词典以二进制文件 `user_dict_3_3` 保存在设备中。深蓝词库转换新增的「Gboard user_dict_3_3」格式可以直接生成这个文件，用它替换设备上的用户词典，即可把电脑上的词库搬进 Gboard。
+Gboard 把用户词典以二进制文件 `user_dict_3_3` 保存在设备中。深蓝词库转换新增的「Gboard user_dict_3_3」格式可以直接读写这个文件，用它替换设备上的词典，就能把电脑上的词库搬进 Gboard。
 
 与「Gboard」格式的区别：
 
 - **Gboard**：制表符文本，配合 Gboard 设置里的「字典 → 个人字典 → 导入」使用
 - **Gboard user_dict_3_3**：二进制的 `user_dict_3_3`，直接替换设备上的用户词典文件
 
-两种方式都能用。二进制方式不受 Gboard 设置界面导入速度的限制，词库可以更大。
+二进制方式不受设置界面导入速度的限制，词库可以更大。
 
 ## 电脑至手机
 
-1. 在深蓝词库转换中，选择要转换的词库作为输入，输出格式选择「Gboard user_dict_3_3」，点击转换，得到一个 `.dict` 文件。
+1. 用深蓝词库转换，把词库转换成「Gboard user_dict_3_3」格式。
 
-2. 把生成的 `.dict` 文件传到手机上。
+2. 关闭 Gboard 进程，把生成的文件放到下面的路径，并改名为 `user_dict_3_3`：
 
-3. 用文件管理器或 root 权限工具，把它替换掉 Gboard 的用户词典文件，并改名为 `user_dict_3_3`：
+   - Android
 
-   - Android：`/data/data/com.google.android.inputmethod.latin/files/user_dict_3_3`
-   - iOS（越狱）：`/var/mobile/Containers/Shared/AppGroup/<AppGroup ID>/UserDict/user_dict_3_3`
+     ```
+     /data/data/com.google.android.inputmethod.latin/files/user_dict_3_3
+     ```
 
-4. **替换前先彻底关闭 Gboard 进程**，否则键盘还在运行时会用内存里的旧词库覆盖你放进去的文件。
+   - iOS（越狱）
 
-5. 打开键盘，稍等几秒，转换过来的词就可以打出来了。
+     ```
+     /var/mobile/Containers/Shared/AppGroup/<AppGroup ID>/UserDict/user_dict_3_3
+     ```
+
+3. 打开键盘，稍等几秒即可使用。
 
 ## 手机至电脑
 
-1. 从手机上取出 Gboard 的用户词典文件 `user_dict_3_3`（路径见上）。
-
-2. 在深蓝词库转换中，输入格式选择「Gboard user_dict_3_3」，输出选择你需要的格式，点击转换即可。
+取出设备上的 `user_dict_3_3`（路径见上），用深蓝词库转换读入（输入格式选「Gboard user_dict_3_3」），再转换成需要的格式。
 
 ## 注意事项
 
-- **建议使用带注音的词库**（例如搜狗拼音的文本词库、谷歌拼音词库等）。工具会直接采用词库给出的读音，多音字才能读对。如果输入的是没有注音的纯词表，就只能按字表的默认读音处理。
-- 工具会按 Gboard 自己的格式生成文件，不需要手动设置任何参数。
-- 词库越大转换越慢一些，一万四千词的词库大约需要一秒钟。
-- 替换词典文件后，Gboard 之前记住的词会丢失，建议先备份原来的 `user_dict_3_3`。
-- 如果词库里含有 emoji 词条，需要在「高级设置 → 保留标点符号」里勾选该选项，否则 emoji 会被当作标点符号丢弃。emoji 的读音建议直接使用词库中的注音。
+- 建议使用带注音的词库（如搜狗拼音文本词库、谷歌拼音词库），工具会直接采用词库给出的读音；纯词表只能按字表默认读音处理。
+- 替换词典前建议先备份原来的 `user_dict_3_3`，替换后 Gboard 之前记住的词会丢失。
+- 替换前务必彻底关闭 Gboard 进程，否则键盘会用内存里的旧词库覆盖文件。
+- 词库里如果有 emoji 词条，需要在「高级设置 → 保留标点符号」中勾选该选项。
 
 ---
 
